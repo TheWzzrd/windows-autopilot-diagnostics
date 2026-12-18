@@ -634,7 +634,12 @@ function Get-UpdateState {
         $hotfixes = @(Get-CimInstance -ClassName Win32_QuickFixEngineering -ErrorAction Stop | ForEach-Object {
                 $update = $_
                 $installedOn = $null
-                try { $installedOn = $update.InstalledOn } catch { $installedOn = 'unreadable' }
+                # Read through PSObject so a failing getter throws here instead of silently
+                # returning nothing, and the row is marked instead of left blank.
+                $property = $update.PSObject.Properties['InstalledOn']
+                if ($null -ne $property) {
+                    try { $installedOn = $property.Value } catch { $installedOn = 'unreadable' }
+                }
                 [pscustomobject]@{ HotFixID = $update.HotFixID; Description = $update.Description; InstalledOn = $installedOn }
             })
         $files += Write-DiagnosticFile -Context $Context -RelativePath 'system\installed-updates.csv' -Content (ConvertTo-CsvText -InputObject $hotfixes -Header '"HotFixID","Description","InstalledOn"')
