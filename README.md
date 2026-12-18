@@ -80,7 +80,7 @@ For a real-world example, see the [Hotpatch case study](docs/case-study-hotpatch
 
 ## Good to know
 
-- **Redaction is best effort.** It covers UPNs, GUIDs, certificate thumbprints, MAC and IPv4 addresses, the computer name, user and domain names, the BIOS serial, and any terms you add. It does not cover IPv6 addresses or names it doesn't know about. It can also over-redact: any four-part version number that looks like an IPv4 address (for example, a firmware version like `7.2.1.0`) is replaced too. Read the files before you share them.
+- **Redaction is best effort.** It covers UPNs, GUIDs, certificate thumbprints, MAC and IPv4 addresses, the computer name, user and domain names, the BIOS serial, and any terms you add. It does not cover IPv6 addresses or names it doesn't know about. It can also over-redact: any four-part version number that looks like an IPv4 address, such as some firmware versions, is replaced too. Read the files before you share them.
 - **Binary files are never redacted.** That means raw `.evtx` files and the MDM cab.
 - **The endpoint list is a starting point.** Check Microsoft's current network endpoint documentation for your scenario.
 - **Endpoint checks prove DNS and TCP only.** They don't detect TLS inspection or proxy authentication.
