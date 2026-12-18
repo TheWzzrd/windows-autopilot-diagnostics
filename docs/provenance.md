@@ -15,8 +15,6 @@ I needed a way to capture evidence from a stalled enrollment before resetting th
 
 It ran at OOBE from a USB drive in Windows PowerShell 5.1. The first version of that script failed to parse on 5.1, so nothing was collected until it was fixed.
 
-That script was written on the job and stays with my employer. None of its code is in this repository.
-
 ## Development and testing
 
 I used the incident to define what the collector needed to capture. I tested the collector on a Windows device, reviewed the code, and decided what to publish.
