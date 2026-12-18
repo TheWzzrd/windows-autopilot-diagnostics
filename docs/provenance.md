@@ -1,10 +1,8 @@
-# Provenance: how this was built
+# How this was built
 
-Two separate things are described here: **the incident** (what the original collector did) and **this repository's code** (who wrote it and how).
+## The original script
 
-## The incident
-
-During the incident, I built a diagnostic collector with help from an AI assistant at work. That script was written on the job and stays with my employer. None of its code is in this repository.
+I built the original collector during the incident, with help from an AI assistant at work. It was written on the job, so it stays with my employer, and none of its code is in this repository.
 
 It collected:
 
