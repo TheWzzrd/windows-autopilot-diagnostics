@@ -446,8 +446,13 @@ function Get-TpmState {
     $tpm = Get-Tpm -ErrorAction Stop |
         Select-Object -Property TpmPresent, TpmReady, TpmEnabled, TpmActivated, TpmOwned, RestartPending, ManufacturerIdTxt, ManufacturerVersion
     $file = Write-DiagnosticFile -Context $Context -RelativePath 'system\tpm.json' -Content ($tpm | ConvertTo-Json)
+    $warnings = @()
+    # Without elevation Get-Tpm returns an object with empty values instead of an error.
+    if ($null -eq $tpm -or $null -eq $tpm.TpmPresent) {
+        $warnings += 'Get-Tpm returned no values. Run from an elevated prompt.'
+    }
     $note = 'TpmPresent={0}; TpmReady={1}' -f $tpm.TpmPresent, $tpm.TpmReady
-    return [pscustomobject]@{ Files = @($file); Warnings = @(); Notes = @($note) }
+    return [pscustomobject]@{ Files = @($file); Warnings = $warnings; Notes = @($note) }
 }
 
 function Get-DefaultEndpoint {
@@ -622,15 +627,26 @@ function Get-UpdateState {
     $files = @()
     $files += Write-DiagnosticFile -Context $Context -RelativePath 'system\update-state.json' -Content ($state | ConvertTo-Json)
 
-    $hotfixes = @(Get-HotFix -ErrorAction Stop |
-            Sort-Object -Property InstalledOn -Descending |
-            Select-Object -Property HotFixID, Description, InstalledOn)
-    $files += Write-DiagnosticFile -Context $Context -RelativePath 'system\installed-updates.csv' -Content (ConvertTo-CsvText -InputObject $hotfixes -Header '"HotFixID","Description","InstalledOn"')
+    # InstalledOn is a computed property that parses a stored date string. It throws
+    # for some entries, so it is read per update and an unreadable date never fails the step.
+    $warnings = @()
+    try {
+        $hotfixes = @(Get-CimInstance -ClassName Win32_QuickFixEngineering -ErrorAction Stop | ForEach-Object {
+                $update = $_
+                $installedOn = $null
+                try { $installedOn = $update.InstalledOn } catch { $installedOn = 'unreadable' }
+                [pscustomobject]@{ HotFixID = $update.HotFixID; Description = $update.Description; InstalledOn = $installedOn }
+            })
+        $files += Write-DiagnosticFile -Context $Context -RelativePath 'system\installed-updates.csv' -Content (ConvertTo-CsvText -InputObject $hotfixes -Header '"HotFixID","Description","InstalledOn"')
+    }
+    catch {
+        $warnings += ('Installed updates could not be listed: {0}' -f $_.Exception.Message)
+    }
 
     $tableNote = 'HotPatchTableSize not set'
     if ($null -ne $hotPatchTableSize) { $tableNote = 'HotPatchTableSize={0}' -f $hotPatchTableSize }
     $note = 'OS build {0}; {1}' -f $state.OsBuild, $tableNote
-    return [pscustomobject]@{ Files = $files; Warnings = @(); Notes = @($note) }
+    return [pscustomobject]@{ Files = $files; Warnings = $warnings; Notes = @($note) }
 }
 
 function Get-ImeState {

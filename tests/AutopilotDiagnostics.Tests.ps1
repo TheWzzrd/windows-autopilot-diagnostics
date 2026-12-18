@@ -162,6 +162,50 @@ Describe 'Write-DiagnosticFile' {
     }
 }
 
+Describe 'Collectors found by the first real-device run' {
+    BeforeAll {
+        # Get-Tpm may not exist on every runner. Pester can only mock commands that exist.
+        if (-not (Get-Command -Name Get-Tpm -ErrorAction SilentlyContinue)) {
+            function global:Get-Tpm { }
+        }
+    }
+
+    It 'marks the TPM step Partial when Get-Tpm returns empty values (not elevated)' {
+        InModuleScope AutopilotDiagnostics {
+            Mock Get-Tpm { [pscustomobject]@{ TpmPresent = $null; TpmReady = $null } }
+            $context = @{ RunRoot = (Get-PSDrive -Name TestDrive).Root; Redact = $false; RedactionState = $null }
+            $result = Invoke-CollectionStep -Name 'Tpm' -Origin 'Original' -ScriptBlock { Get-TpmState -Context $context }
+            $result.Status | Should -Be 'Partial'
+            $result.Warnings | Should -Match 'elevated'
+        }
+    }
+
+    It 'keeps UpdateState working when an update has an unreadable install date' {
+        InModuleScope AutopilotDiagnostics {
+            Mock Get-ItemProperty -ParameterFilter { $Path -like '*CurrentVersion' } -MockWith {
+                [pscustomobject]@{ DisplayVersion = '24H2'; CurrentBuild = '26100'; UBR = 9911 }
+            }
+            Mock Get-ItemProperty -ParameterFilter { $Path -like '*Memory Management' } -MockWith {
+                [pscustomobject]@{ PagingFiles = 'example' }
+            }
+            Mock Get-CimInstance -ParameterFilter { $ClassName -eq 'Win32_QuickFixEngineering' } -MockWith {
+                $good = [pscustomobject]@{ HotFixID = 'KB0000001'; Description = 'Update'; InstalledOn = '12/01/2026' }
+                $bad = [pscustomobject]@{ HotFixID = 'KB0000002'; Description = 'Update' }
+                $bad | Add-Member -MemberType ScriptProperty -Name InstalledOn -Value { throw 'String was not recognized as a valid DateTime.' }
+                $good, $bad
+            }
+            $root = (Get-PSDrive -Name TestDrive).Root
+            $context = @{ RunRoot = $root; Redact = $false; RedactionState = $null }
+            $result = Invoke-CollectionStep -Name 'UpdateState' -Origin 'Enhancement' -ScriptBlock { Get-UpdateState -Context $context }
+            $result.Status | Should -Be 'Succeeded'
+            $result.Note | Should -Be 'OS build 26100.9911; HotPatchTableSize not set'
+            $csv = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath 'system\installed-updates.csv') -Raw
+            $csv | Should -Match 'KB0000002'
+            $csv | Should -Match 'unreadable'
+        }
+    }
+}
+
 Describe 'Test-TcpEndpoint' {
     It 'reports a DNS failure for a name that cannot resolve' {
         $result = Test-TcpEndpoint -HostName 'does-not-exist.invalid' -Port 443 -TimeoutMs 1000
