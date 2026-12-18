@@ -634,8 +634,8 @@ function Get-UpdateState {
         $hotfixes = @(Get-CimInstance -ClassName Win32_QuickFixEngineering -ErrorAction Stop | ForEach-Object {
                 $update = $_
                 $installedOn = $null
-                # Read through PSObject so a failing getter throws here instead of silently
-                # returning nothing, and the row is marked instead of left blank.
+                # A date that can't be read is left blank (or marked unreadable if the
+                # getter throws). Either way the update is still listed.
                 $property = $update.PSObject.Properties['InstalledOn']
                 if ($null -ne $property) {
                     try { $installedOn = $property.Value } catch { $installedOn = 'unreadable' }

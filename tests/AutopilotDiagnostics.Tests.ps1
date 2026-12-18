@@ -200,8 +200,8 @@ Describe 'Collectors found by the first real-device run' {
             $result.Status | Should -Be 'Succeeded'
             $result.Note | Should -Be 'OS build 26100.9911; HotPatchTableSize not set'
             $csv = Get-Content -LiteralPath (Join-Path -Path $root -ChildPath 'system\installed-updates.csv') -Raw
-            $csv | Should -Match 'KB0000002'
-            $csv | Should -Match 'unreadable'
+            $csv | Should -Match '"KB0000001","Update","12/01/2026"'
+            $csv | Should -Match '"KB0000002","Update"'
         }
     }
 }
