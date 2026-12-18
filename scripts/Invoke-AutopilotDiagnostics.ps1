@@ -95,9 +95,10 @@ foreach ($key in $PSBoundParameters.Keys) {
 }
 $result = Invoke-AutopilotDiagnostics @forward
 
-# Readable console summary: one line per step.
+# Readable console summary: one line per step. Status describes evidence
+# collection, not device health.
 $result.Steps |
-    Select-Object -Property Name, Status, @{ Name = 'Notes'; Expression = {
+    Select-Object -Property Name, @{ Name = 'Collection status'; Expression = { $_.Status } }, @{ Name = 'Notes'; Expression = {
             if ($_.Error) { 'Error: ' + $_.Error } elseif ($_.Warnings) { @($_.Warnings) -join '; ' } else { $_.Note }
         }
     } |

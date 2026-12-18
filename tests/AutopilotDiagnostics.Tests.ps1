@@ -361,3 +361,146 @@ Describe 'Repository hygiene' {
         $unexpected | Should -BeNullOrEmpty
     }
 }
+
+Describe 'Publication review fixes (review of 9ed514b)' {
+    BeforeEach {
+        $okResult = { [pscustomobject]@{ Files = @(); Warnings = @(); Notes = @() } }
+        Mock -ModuleName AutopilotDiagnostics -CommandName Test-IsWindowsPlatform -MockWith { $true }
+        Mock -ModuleName AutopilotDiagnostics -CommandName Test-IsElevated -MockWith { $true }
+        Mock -ModuleName AutopilotDiagnostics -CommandName Get-LocalRedactionTerm -MockWith { @('DESKTOP-EXAMPLE01') }
+        foreach ($collector in 'Export-DiagnosticEventLog', 'Copy-DomainJoinLog', 'Get-JoinState', 'Get-TpmState', 'Test-EndpointReachability', 'Get-DomainControllerDiscovery', 'Get-UpdateState', 'Get-ImeState', 'Invoke-MdmDiagnosticsTool') {
+            Mock -ModuleName AutopilotDiagnostics -CommandName $collector -MockWith $okResult
+        }
+        $outputRoot = Join-Path -Path (Get-PSDrive -Name TestDrive).Root -ChildPath ([guid]::NewGuid().ToString('N'))
+    }
+
+    Context 'A: redaction covers what is returned and printed, not only saved files' {
+        It 'removes identifiers from step notes, errors, warnings, the warning stream, manifest and summary' {
+            Mock -ModuleName AutopilotDiagnostics -CommandName Get-DomainControllerDiscovery -MockWith {
+                [pscustomobject]@{ Files = @(); Warnings = @(); Notes = @('SRV lookup failed for _ldap._tcp.dc._msdcs.corp.example.com') }
+            }
+            Mock -ModuleName AutopilotDiagnostics -CommandName Get-JoinState -MockWith {
+                throw 'Lookup failed for jdoe@corp.example.com on fileserver01.corp.example.com'
+            }
+            Mock -ModuleName AutopilotDiagnostics -CommandName Get-ImeState -MockWith {
+                [pscustomobject]@{ Files = @(); Warnings = @('Log copy failed on DESKTOP-EXAMPLE01'); Notes = @() }
+            }
+            $result = Invoke-AutopilotDiagnostics -OutputPath $outputRoot -Domain 'corp.example.com' -Redact -RedactTerm 'fileserver01' -WarningVariable capturedWarnings -WarningAction SilentlyContinue
+
+            $texts = @(
+                ($result.Steps | ConvertTo-Json -Depth 5)
+                (@($capturedWarnings | ForEach-Object { $_.Message }) -join "`n")
+                (Get-Content -LiteralPath (Join-Path -Path $result.OutputFolder -ChildPath 'manifest.json') -Raw)
+                (Get-Content -LiteralPath (Join-Path -Path $result.OutputFolder -ChildPath 'summary.md') -Raw)
+            )
+            foreach ($text in $texts) {
+                $text | Should -Not -Match 'corp\.example\.com|jdoe|fileserver01|DESKTOP-EXAMPLE01'
+            }
+            # The reason for each problem survives without the identifiers.
+            ($result.Steps | Where-Object { $_.Name -eq 'DomainControllerDiscovery' }).Note | Should -Match '^SRV lookup failed for _ldap\._tcp\.dc\._msdcs\.\[TERM-\d+\]$'
+            ($result.Steps | Where-Object { $_.Name -eq 'JoinState' }).Error | Should -Match '^Lookup failed for \[UPN-1\] on \[TERM-\d+\]\.\[TERM-\d+\]$'
+            ($result.Steps | Where-Object { $_.Name -eq 'ImeState' }).Warnings | Should -Match '^Log copy failed on \[TERM-\d+\]$'
+        }
+    }
+
+    Context 'B: binary files never travel with a redacted run' {
+        It 'rejects -Redact with -IncludeRawEventLogs before writing anything' {
+            { Invoke-AutopilotDiagnostics -OutputPath $outputRoot -Redact -IncludeRawEventLogs } | Should -Throw '*cannot be combined*'
+            $outputRoot | Should -Not -Exist
+        }
+
+        It 'rejects -Redact with -IncludeMdmDiagnosticsCab before writing anything' {
+            { Invoke-AutopilotDiagnostics -OutputPath $outputRoot -Redact -IncludeMdmDiagnosticsCab } | Should -Throw '*cannot be combined*'
+            $outputRoot | Should -Not -Exist
+        }
+
+        It 'produces a redacted zip that holds no .evtx or .cab files' {
+            $result = Invoke-AutopilotDiagnostics -OutputPath $outputRoot -Redact -Compress -WarningAction SilentlyContinue
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($result.Archive)
+            try { $names = @($zip.Entries | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+            $names | Should -Contain 'manifest.json'
+            @($names | Where-Object { $_ -match '\.(evtx|cab)$' }).Count | Should -Be 0
+        }
+    }
+
+    Context 'C: existing files are never overwritten' {
+        It 'leaves an existing file at the redaction map path unchanged and warns' {
+            $null = New-Item -ItemType Directory -Path $outputRoot -Force
+            $mapPath = Join-Path -Path $outputRoot -ChildPath 'existing-map.csv'
+            Set-Content -LiteralPath $mapPath -Value 'sentinel' -NoNewline
+            $null = Invoke-AutopilotDiagnostics -OutputPath $outputRoot -Redact -RedactionMapPath $mapPath -WarningVariable capturedWarnings -WarningAction SilentlyContinue
+            Get-Content -LiteralPath $mapPath -Raw | Should -Be 'sentinel'
+            (@($capturedWarnings | ForEach-Object { $_.Message }) -join ' ') | Should -Match 'already exists'
+        }
+
+        It 'picks a new name instead of overwriting an existing zip' {
+            Mock -ModuleName AutopilotDiagnostics -CommandName Get-Date -ParameterFilter { $Format -eq 'yyyyMMdd-HHmmss' } -MockWith { '20260101-000000' }
+            $null = New-Item -ItemType Directory -Path $outputRoot -Force
+            $existingZip = Join-Path -Path $outputRoot -ChildPath 'AutopilotDiagnostics-20260101-000000.zip'
+            Set-Content -LiteralPath $existingZip -Value 'sentinel' -NoNewline
+            $result = Invoke-AutopilotDiagnostics -OutputPath $outputRoot -Compress -WarningAction SilentlyContinue
+            Get-Content -LiteralPath $existingZip -Raw | Should -Be 'sentinel'
+            $result.Archive | Should -Not -Be $existingZip
+            $result.Archive | Should -Exist
+        }
+    }
+
+    Context 'Diagnostic accuracy' {
+        It 'labels the summary table as collection status, not device health' {
+            $result = Invoke-AutopilotDiagnostics -OutputPath $outputRoot -WarningAction SilentlyContinue
+            $summary = Get-Content -LiteralPath (Join-Path -Path $result.OutputFolder -ChildPath 'summary.md') -Raw
+            $summary | Should -Match '\| Collection status \|'
+            $summary | Should -Match 'does not say whether the device is healthy'
+        }
+    }
+}
+
+Describe 'Get-ImeState service lookup' {
+    It 'reports "not found" only when the service does not exist' {
+        InModuleScope AutopilotDiagnostics {
+            Mock Get-Service {
+                $exception = New-Object -TypeName System.Exception -ArgumentList "Cannot find any service with service name 'IntuneManagementExtension'."
+                throw (New-Object -TypeName System.Management.Automation.ErrorRecord -ArgumentList $exception, 'NoServiceFoundForGivenName,Microsoft.PowerShell.Commands.GetServiceCommand', ([System.Management.Automation.ErrorCategory]::ObjectNotFound), 'IntuneManagementExtension')
+            }
+            $context = @{ RunRoot = (Get-PSDrive -Name TestDrive).Root; Redact = $false; RedactionState = $null }
+            $result = Invoke-CollectionStep -Name 'ImeState' -Origin 'Enhancement' -ScriptBlock { Get-ImeState -Context $context }
+            $result.Status | Should -Be 'Succeeded'
+            $result.Note | Should -Be 'IME service not found'
+        }
+    }
+
+    It 'reports "unknown", not missing, when the lookup itself fails' {
+        InModuleScope AutopilotDiagnostics {
+            Mock Get-Service {
+                $exception = New-Object -TypeName System.Exception -ArgumentList 'Access is denied.'
+                throw (New-Object -TypeName System.Management.Automation.ErrorRecord -ArgumentList $exception, 'CouldNotGetServiceInfo,Microsoft.PowerShell.Commands.GetServiceCommand', ([System.Management.Automation.ErrorCategory]::PermissionDenied), 'IntuneManagementExtension')
+            }
+            $context = @{ RunRoot = (Get-PSDrive -Name TestDrive).Root; Redact = $false; RedactionState = $null }
+            $result = Invoke-CollectionStep -Name 'ImeState' -Origin 'Enhancement' -ScriptBlock { Get-ImeState -Context $context }
+            $result.Status | Should -Be 'Partial'
+            $result.Note | Should -Be 'IME service state unknown'
+        }
+    }
+
+    It 'reports the service status when the service exists' {
+        InModuleScope AutopilotDiagnostics {
+            Mock Get-Service { [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' } }
+            $context = @{ RunRoot = (Get-PSDrive -Name TestDrive).Root; Redact = $false; RedactionState = $null }
+            $result = Invoke-CollectionStep -Name 'ImeState' -Origin 'Enhancement' -ScriptBlock { Get-ImeState -Context $context }
+            $result.Status | Should -Be 'Succeeded'
+            $result.Note | Should -Be 'IME service Running'
+        }
+    }
+}
+
+Describe 'Endpoint probes versus collection status' {
+    It 'records collection success even when every endpoint probe fails' {
+        InModuleScope AutopilotDiagnostics {
+            $context = @{ RunRoot = (Get-PSDrive -Name TestDrive).Root; Redact = $false; RedactionState = $null; Endpoint = @('first.invalid', 'second.invalid'); TimeoutMs = 500 }
+            $result = Invoke-CollectionStep -Name 'EndpointReachability' -Origin 'Original' -ScriptBlock { Test-EndpointReachability -Context $context }
+            $result.Status | Should -Be 'Succeeded'
+            $result.Note | Should -Be '0 of 2 endpoints reachable on TCP 443'
+        }
+    }
+}

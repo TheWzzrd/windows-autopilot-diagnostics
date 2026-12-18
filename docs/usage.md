@@ -22,13 +22,13 @@ On a running device, use an elevated PowerShell prompt. If you downloaded the sc
 | `-Domain` | none | AD domain for DC discovery. Without it, that step is skipped. |
 | `-Endpoint` | Starter Microsoft list | Host names to test on TCP 443 |
 | `-MaxEvents` | 500 | Newest events exported from each log |
-| `-TimeoutMs` | 3000 | TCP connect timeout per endpoint |
+| `-TimeoutMs` | 3000 | TCP connection wait per endpoint. The DNS lookup before it is not time-limited. |
 | `-Skip` | none | Step names to skip |
-| `-Redact` | off | Replace identifiers with stable tokens such as `[IPV4-1]` |
+| `-Redact` | off | Replace identifiers with stable tokens such as `[IPV4-1]` in files, notes, warnings and errors. Can't be combined with the two binary options below. |
 | `-RedactTerm` | none | Extra values to redact, such as server or tenant names |
-| `-RedactionMapPath` | none | Saves the token-to-value map. Must be outside the output folder. |
-| `-IncludeRawEventLogs` | off | Also exports raw `.evtx` files. These are never redacted. |
-| `-IncludeMdmDiagnosticsCab` | off | Also runs `MdmDiagnosticsTool`. The cab is never redacted. |
+| `-RedactionMapPath` | none | Saves the token-to-value map. Must be outside the output folder, and an existing file is never overwritten. |
+| `-IncludeRawEventLogs` | off | Also exports raw `.evtx` files. They are binary, so this is refused with `-Redact`. |
+| `-IncludeMdmDiagnosticsCab` | off | Also runs `MdmDiagnosticsTool`. The cab is binary, so this is refused with `-Redact`. |
 | `-Compress` | off | Zips the run folder |
 | `-PassThru` | off | Also returns the full result object for scripting |
 
@@ -37,16 +37,16 @@ On a running device, use an elevated PowerShell prompt. If you downloaded the sc
 | Step | What it captures | Origin |
 |---|---|---|
 | `EventLogs` | Autopilot, MDM, device registration and Entra event logs, exported as CSV | Original |
-| `DomainJoinLogs` | `NetSetup.LOG` from the offline domain join | Original |
+| `DomainJoinLogs` | The client's `NetSetup.LOG`. Server-side connector logs are not collected. | Original |
 | `JoinState` | `dsregcmd /status` and a computer system summary | Original |
 | `Tpm` | TPM readiness (owner authorization values are never collected) | Original |
-| `EndpointReachability` | DNS and TCP 443 checks against Microsoft endpoints | Original |
+| `EndpointReachability` | DNS resolution and a TCP 443 connection to Microsoft endpoints. It doesn't test TLS, proxy authentication or enrollment health. | Original |
 | `DomainControllerDiscovery` | DNS servers, DC SRV lookups and `nltest /dsgetdc` | Original |
-| `UpdateState` | OS build, installed updates and the Hotpatch workaround value | Enhancement |
-| `ImeState` | Intune Management Extension service and logs | Enhancement |
+| `UpdateState` | OS build, a partial hotfix inventory (`Win32_QuickFixEngineering`) and the Hotpatch workaround value | Enhancement |
+| `ImeState` | Intune Management Extension service (found, not found, or unknown if the lookup failed) and logs | Enhancement |
 | `MdmDiagnosticsCab` | Microsoft's built-in `MdmDiagnosticsTool` cab (opt-in) | Enhancement |
 
-See [provenance.md](provenance.md) for what was in the original incident script and what was added later.
+Each step's status is **collection status**: whether the evidence was gathered, not whether the device is healthy. See [provenance.md](provenance.md) for what was in the original incident script and how this code was built.
 
 ## Redaction limits
 
@@ -58,7 +58,11 @@ It doesn't cover:
 
 It can also over-redact. A four-part version number that looks like an IPv4 address is replaced too.
 
-Binary files (raw `.evtx` and the MDM cab) are never redacted. Read the output before you share it.
+Binary files (raw `.evtx` and the MDM cab) can't be redacted, so `-Redact` refuses to run with them. Collect them in a separate, unredacted run if you need them.
+
+Read the output before you share it.
+
+Keep all output outside this repository. The `.gitignore` rules are a safety net, not a guarantee.
 
 ## Testing
 

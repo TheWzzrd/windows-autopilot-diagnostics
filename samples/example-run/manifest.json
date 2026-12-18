@@ -7,6 +7,7 @@
   "PowerShellEdition": "Desktop",
   "Elevated": true,
   "Redacted": false,
+  "RedactionScope": "None",
   "Options": {
     "DomainProvided": true,
     "EndpointCount": 6,
@@ -44,7 +45,7 @@
       "Files": [ "system\\update-state.json", "system\\installed-updates.csv" ], "Warnings": [],
       "Note": "OS build 26100.9911; HotPatchTableSize not set", "Error": null },
     { "Name": "ImeState", "Origin": "Enhancement", "Status": "Succeeded", "DurationMs": 58,
-      "Files": [ "ime\\ime-state.json" ], "Warnings": [], "Note": "IME service not installed", "Error": null },
+      "Files": [ "ime\\ime-state.json" ], "Warnings": [], "Note": "IME service not found", "Error": null },
     { "Name": "MdmDiagnosticsCab", "Origin": "Enhancement", "Status": "Skipped", "DurationMs": 0,
       "Files": [], "Warnings": [], "Note": "Opt-in: use -IncludeMdmDiagnosticsCab", "Error": null }
   ]

@@ -8,7 +8,7 @@ The file paths below are relative to the run folder. See [`samples/example-run`]
 
 **File:** `summary.md`
 
-Every step shows one of four statuses:
+Every step shows one of four **collection statuses**. They say whether the evidence was gathered, not whether the device is healthy:
 
 | Status | Meaning |
 |---|---|
@@ -29,7 +29,7 @@ If several steps failed with access errors, rerun from an elevated prompt.
 | `DnsResolved` is True and `TcpConnected` is False | Firewall or proxy blocking TCP 443 |
 | Everything True | Basic reachability is fine. Go to step 3. |
 
-This check proves DNS and TCP only. It **does not** detect TLS inspection or proxy authentication, and both can still break enrollment.
+This check proves DNS resolution and a TCP connection only. It **does not** test TLS, proxy authentication or enrollment health, and any of those can still break enrollment. The timeout applies to the TCP connection only.
 
 ## 3. Can the device find a domain controller?
 
@@ -62,9 +62,13 @@ Look for enrollment errors and app install failures around the time the ESP stal
 
 **File:** `ime/ime-state.json`
 
-If `ServicePresent` is false while MDM enrollment succeeded and the ESP is waiting on apps:
+- `ServicePresent: true`: the service exists, and its status is recorded.
+- `ServicePresent: false`: Windows reports no such service.
+- `ServicePresent: null`: the lookup failed, so the state is **unknown**. The step shows Partial. Don't read this as "not installed".
 
-1. Check `system/update-state.json` and `system/installed-updates.csv` for the OS build and any recent updates.
+None of these explains *why* an install didn't happen. If the service is missing while MDM enrollment succeeded and the ESP is waiting on apps:
+
+1. Check `system/update-state.json` for the OS build and `system/installed-updates.csv` for listed hotfixes. That list is a partial inventory, so a missing entry doesn't prove an update isn't installed.
 2. Compare them against the Windows release health known issues for that build. See the [case study](case-study-hotpatch.md) for a real example.
 
 ## 8. Anything else?
@@ -75,7 +79,8 @@ If `ServicePresent` is false while MDM enrollment succeeded and the ESP is waiti
 ## Common mistakes
 
 - **Resetting the device before collecting.** The logs that explain the failure are gone after a reset.
-- **Running without elevation.** TPM and some event logs need an administrator prompt. The Shift+F10 prompt at OOBE is already elevated.
+- **Running without elevation.** TPM and some event logs need an administrator prompt. Without it, the TPM step shows Partial. The Shift+F10 prompt at OOBE is already elevated.
 - **Execution policy at OOBE.** Start the script with `powershell.exe -ExecutionPolicy Bypass -File ...`.
 - **Blocked files.** Files downloaded from the internet may be blocked. Run `Unblock-File` on the scripts first.
-- **Sharing unredacted output.** Use `-Redact` and still read the files before you send them. Raw `.evtx` and `.cab` files are never redacted.
+- **Sharing unredacted output.** Use `-Redact` and still read the files before you send them. Raw `.evtx` and `.cab` files can't be redacted, so `-Redact` refuses to collect them.
+- **Saving output inside a Git checkout.** Keep collection output outside any repository.

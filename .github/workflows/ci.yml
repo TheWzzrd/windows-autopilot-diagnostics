@@ -20,6 +20,13 @@ jobs:
           $results = Invoke-ScriptAnalyzer -Path ./scripts -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
           $results | Format-Table -AutoSize -Property RuleName, Severity, ScriptName, Line, Message
           if ($results) { exit 1 }
+      - name: Output folders are ignored by Git (root and nested)
+        shell: bash
+        run: |
+          for path in AutopilotDiagnostics-20260101-000000/manifest.json nested/AutopilotDiagnostics-20260101-000000/manifest.json AutopilotDiagnostics-20260101-000000.zip nested/out/AutopilotDiagnostics-20260101-000000.zip; do
+            git check-ignore -q "$path" || { echo "not ignored: $path"; exit 1; }
+          done
+          echo "all output paths ignored"
 
   test:
     runs-on: windows-latest

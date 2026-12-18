@@ -260,7 +260,7 @@ function Get-LocalRedactionTerm {
         }
     }
     catch {
-        Write-Verbose ('Could not read the BIOS serial number for redaction: {0}' -f $_.Exception.Message)
+        Write-Verbose 'Could not read the BIOS serial number for redaction.'
     }
     return $terms.ToArray()
 }
@@ -477,8 +477,9 @@ function Test-TcpEndpoint {
         .SYNOPSIS
         Resolves a host name and tests a TCP connection with a timeout.
         .NOTES
-        Proves DNS and TCP reachability only. It does not detect TLS inspection or
-        proxy authentication problems.
+        Proves DNS resolution and a TCP connection only. It does not prove TLS, proxy
+        authentication or enrollment health. TimeoutMs bounds the TCP connection wait
+        only; the DNS lookup before it is not time-limited.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -627,6 +628,8 @@ function Get-UpdateState {
     $files = @()
     $files += Write-DiagnosticFile -Context $Context -RelativePath 'system\update-state.json' -Content ($state | ConvertTo-Json)
 
+    # Win32_QuickFixEngineering is a partial hotfix inventory: an update missing from it
+    # does not prove the update is not installed.
     # InstalledOn is a computed property that parses a stored date string. It throws
     # for some entries, so it is read per update and an unreadable date never fails the step.
     $warnings = @()
@@ -664,17 +667,30 @@ function Get-ImeState {
     param([Parameter(Mandatory)][hashtable]$Context)
 
     $files = @()
-    $service = Get-Service -Name 'IntuneManagementExtension' -ErrorAction SilentlyContinue
+    $warnings = @()
     $logDirectory = Join-Path -Path $env:ProgramData -ChildPath 'Microsoft\IntuneManagementExtension\Logs'
     $state = [ordered]@{
-        ServicePresent   = ($null -ne $service)
+        ServicePresent   = $null
         ServiceStatus    = $null
         ServiceStartType = $null
         LogFolderPresent = (Test-Path -LiteralPath $logDirectory)
     }
-    if ($null -ne $service) {
+
+    # Tell "service does not exist" apart from "the lookup failed". Only the first
+    # proves absence. Neither one explains why an install did not happen.
+    try {
+        $service = Get-Service -Name 'IntuneManagementExtension' -ErrorAction Stop
+        $state.ServicePresent = $true
         $state.ServiceStatus = [string]$service.Status
         $state.ServiceStartType = [string]$service.StartType
+    }
+    catch {
+        if ($_.FullyQualifiedErrorId -like 'NoServiceFoundForGivenName*') {
+            $state.ServicePresent = $false
+        }
+        else {
+            $warnings += 'IME service state unknown: the service lookup failed.'
+        }
     }
     $files += Write-DiagnosticFile -Context $Context -RelativePath 'ime\ime-state.json' -Content ($state | ConvertTo-Json)
 
@@ -686,9 +702,10 @@ function Get-ImeState {
         }
     }
 
-    $note = 'IME service not installed'
-    if ($state.ServicePresent) { $note = 'IME service {0}' -f $state.ServiceStatus }
-    return [pscustomobject]@{ Files = $files; Warnings = @(); Notes = @($note) }
+    $note = 'IME service state unknown'
+    if ($state.ServicePresent -eq $true) { $note = 'IME service {0}' -f $state.ServiceStatus }
+    elseif ($state.ServicePresent -eq $false) { $note = 'IME service not found' }
+    return [pscustomobject]@{ Files = $files; Warnings = $warnings; Notes = @($note) }
 }
 
 function Invoke-MdmDiagnosticsTool {
@@ -734,7 +751,9 @@ function ConvertTo-SummaryMarkdown {
     $lines.Add(('- Elevated: {0}' -f $Manifest.Elevated))
     $lines.Add(('- Redacted: {0}' -f $Manifest.Redacted))
     $lines.Add('')
-    $lines.Add('| Step | Origin | Status | Duration (ms) | Notes |')
+    $lines.Add('Collection status shows whether evidence was collected. It does not say whether the device is healthy.')
+    $lines.Add('')
+    $lines.Add('| Step | Origin | Collection status | Duration (ms) | Notes |')
     $lines.Add('|---|---|---|---|---|')
     foreach ($step in $Manifest.Steps) {
         $parts = @()
@@ -804,6 +823,10 @@ function Invoke-AutopilotDiagnostics {
         [switch]$Compress
     )
 
+    # Binary files cannot be redacted, so they are never mixed into a redacted run.
+    if ($Redact -and ($IncludeRawEventLogs -or $IncludeMdmDiagnosticsCab)) {
+        throw '-Redact cannot be combined with -IncludeRawEventLogs or -IncludeMdmDiagnosticsCab, because those files are binary and cannot be redacted. Collect them in a separate run without -Redact.'
+    }
     if (-not (Test-IsWindowsPlatform)) {
         throw 'This tool collects Windows diagnostics and must run on Windows.'
     }
@@ -816,7 +839,8 @@ function Invoke-AutopilotDiagnostics {
     $baseName = 'AutopilotDiagnostics-{0}' -f (Get-Date -Format 'yyyyMMdd-HHmmss')
     $runRoot = Join-Path -Path $resolvedOutput -ChildPath $baseName
     $suffix = 1
-    while (Test-Path -LiteralPath $runRoot) {
+    # Never reuse an existing folder or overwrite an existing zip.
+    while ((Test-Path -LiteralPath $runRoot) -or (Test-Path -LiteralPath ($runRoot + '.zip'))) {
         $suffix++
         $runRoot = Join-Path -Path $resolvedOutput -ChildPath ('{0}-{1}' -f $baseName, $suffix)
     }
@@ -824,7 +848,8 @@ function Invoke-AutopilotDiagnostics {
 
     $redactionState = $null
     if ($Redact) {
-        $terms = @(Get-LocalRedactionTerm -Domain $Domain) + @($RedactTerm)
+        # The -Domain value is always a redaction term, whatever the local lookup returns.
+        $terms = @(Get-LocalRedactionTerm -Domain $Domain) + @($Domain) + @($RedactTerm)
         $redactionState = Initialize-RedactionState -Term $terms
     }
 
@@ -864,6 +889,13 @@ function Invoke-AutopilotDiagnostics {
     $results = @(foreach ($step in $steps) {
             Write-Verbose ('Running step {0}' -f $step.Name)
             $stepResult = Invoke-CollectionStep -Name $step.Name -Origin $step.Origin -ScriptBlock $step.Action -SkipReason $skipReasons[$step.Name]
+            if ($Redact) {
+                # Notes, warnings and errors are returned and printed, not just saved, so
+                # they are redacted here before anything leaves this function.
+                if ($stepResult.Note) { $stepResult.Note = ConvertTo-RedactedText -Text $stepResult.Note -State $redactionState }
+                if ($stepResult.Error) { $stepResult.Error = ConvertTo-RedactedText -Text $stepResult.Error -State $redactionState }
+                $stepResult.Warnings = @($stepResult.Warnings | ForEach-Object { ConvertTo-RedactedText -Text $_ -State $redactionState })
+            }
             if ($stepResult.Status -eq 'Failed') {
                 Write-Warning ('Step {0} failed: {1}' -f $stepResult.Name, $stepResult.Error)
             }
@@ -880,6 +912,7 @@ function Invoke-AutopilotDiagnostics {
         PowerShellEdition = [string]$PSVersionTable.PSEdition
         Elevated          = [bool]$elevated
         Redacted          = [bool]$Redact
+        RedactionScope    = $(if ($Redact) { 'Text files, notes, warnings and errors. Best effort: review before sharing.' } else { 'None' })
         Options           = [ordered]@{
             DomainProvided           = -not [string]::IsNullOrEmpty($Domain)
             EndpointCount            = @($Endpoint).Count
@@ -904,8 +937,28 @@ function Invoke-AutopilotDiagnostics {
             $mapRows = @(foreach ($token in $redactionState.Originals.Keys) {
                     [pscustomobject]@{ Token = $token; Value = $redactionState.Originals[$token] }
                 })
-            [System.IO.File]::WriteAllText($mapPath, (ConvertTo-CsvText -InputObject $mapRows -Header '"Token","Value"'), $script:Utf8NoBom)
-            Write-Warning ('Redaction map written to {0}. It contains the original values: keep it private.' -f $mapPath)
+            if (Test-Path -LiteralPath $mapPath) {
+                Write-Warning 'A file already exists at the redaction map path. It was left unchanged and no map was written.'
+            }
+            else {
+                $stream = $null
+                $writer = $null
+                try {
+                    # CreateNew fails instead of replacing a file that appeared in the meantime.
+                    $stream = New-Object -TypeName System.IO.FileStream -ArgumentList $mapPath, ([System.IO.FileMode]::CreateNew), ([System.IO.FileAccess]::Write)
+                    $writer = New-Object -TypeName System.IO.StreamWriter -ArgumentList $stream, $script:Utf8NoBom
+                    $writer.Write((ConvertTo-CsvText -InputObject $mapRows -Header '"Token","Value"'))
+                    $writer.Flush()
+                    Write-Warning ('Redaction map written to {0}. It contains the original values: keep it private.' -f $mapPath)
+                }
+                catch {
+                    Write-Warning 'The redaction map could not be written. No existing file was changed.'
+                }
+                finally {
+                    if ($null -ne $writer) { $writer.Dispose() }
+                    elseif ($null -ne $stream) { $stream.Dispose() }
+                }
+            }
         }
     }
 
@@ -913,10 +966,12 @@ function Invoke-AutopilotDiagnostics {
     if ($Compress) {
         $archive = $runRoot + '.zip'
         try {
-            Compress-Archive -Path (Join-Path -Path $runRoot -ChildPath '*') -DestinationPath $archive -Force -ErrorAction Stop
+            Compress-Archive -Path (Join-Path -Path $runRoot -ChildPath '*') -DestinationPath $archive -ErrorAction Stop
         }
         catch {
-            Write-Warning ('Could not create the zip file: {0}' -f $_.Exception.Message)
+            $message = $_.Exception.Message
+            if ($Redact) { $message = ConvertTo-RedactedText -Text $message -State $redactionState }
+            Write-Warning ('Could not create the zip file: {0}' -f $message)
             $archive = $null
         }
     }
