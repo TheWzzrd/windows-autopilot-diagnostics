@@ -60,6 +60,8 @@ It can also over-redact. A four-part version number that looks like an IPv4 addr
 
 Binary files (raw `.evtx` and the MDM cab) can't be redacted, so `-Redact` refuses to run with them. Collect them in a separate, unredacted run if you need them.
 
+Local paths may remain visible in console output and transcripts. The output folder, the zip path and the redaction map's location are printed as given, so use neutral paths (such as a USB drive root) for demos and screenshots.
+
 Read the output before you share it.
 
 Keep all output outside this repository. The `.gitignore` rules are a safety net, not a guarantee.

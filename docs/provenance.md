@@ -25,7 +25,7 @@ The code in this repository was **written by Claude, an AI assistant, as a clean
 
 My part:
 - defining the scope and requirements
-- testing it on real Windows devices
+- testing it on a Windows device
 - reviewing it, with an independent review by a second AI assistant
 - deciding what was published
 
