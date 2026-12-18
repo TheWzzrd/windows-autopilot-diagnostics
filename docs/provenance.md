@@ -19,7 +19,7 @@ It ran at OOBE from a USB drive in Windows PowerShell 5.1. The first version of 
 
 I used the incident to define what the collector needed to capture. I tested the collector on a Windows device, reviewed the code, and decided what to publish.
 
-I worked with Claude to implement the collector from those requirements and used ChatGPT for a second code review.
+I worked with AI tools to implement the collector from those requirements and for a second code review.
 
 Each collection step is tagged in the code and in every run's `manifest.json` and `summary.md`:
 - **Original:** evidence that the incident collector also gathered
