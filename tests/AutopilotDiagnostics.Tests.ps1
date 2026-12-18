@@ -435,6 +435,9 @@ Describe 'Publication review fixes (review of 9ed514b)' {
         }
 
         It 'picks a new name instead of overwriting an existing zip' {
+            # Pester 6 does not fall through to the real command when a filter misses,
+            # so plain Get-Date calls need their own default mock.
+            Mock -ModuleName AutopilotDiagnostics -CommandName Get-Date -MockWith { [datetime]::new(2026, 1, 1, 0, 0, 0) }
             Mock -ModuleName AutopilotDiagnostics -CommandName Get-Date -ParameterFilter { $Format -eq 'yyyyMMdd-HHmmss' } -MockWith { '20260101-000000' }
             $null = New-Item -ItemType Directory -Path $outputRoot -Force
             $existingZip = Join-Path -Path $outputRoot -ChildPath 'AutopilotDiagnostics-20260101-000000.zip'
