@@ -28,10 +28,12 @@ jobs:
       matrix:
         # powershell = Windows PowerShell 5.1 (what runs at OOBE), pwsh = PowerShell 7
         shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v5
       - name: Pester
-        shell: ${{ matrix.shell }}
         run: |
           if ($PSVersionTable.PSEdition -eq 'Desktop') {
             Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
