@@ -4,13 +4,13 @@ All identifying details are removed. The organization, people, device, support c
 
 ## Situation
 
-A new Windows laptop was being provisioned with Windows Autopilot in hybrid mode, where the device joins on-premises Active Directory and registers with Microsoft Entra ID. The Enrollment Status Page (ESP) timed out at **"Preparing your device for mobile management."**
+Three new Windows laptops were being provisioned with Windows Autopilot in hybrid mode, where each device joins on-premises Active Directory and registers with Microsoft Entra ID. On each one, the Enrollment Status Page (ESP) timed out at **"Preparing your device for mobile management."**
 
 The first checks looked fine. The network, MDM registration and the domain join all showed as complete, so nothing pointed to an obvious cause.
 
 ## Investigation
 
-1. **Kept the device in its failed state.** A reset would have erased the evidence.
+1. **Kept the devices in their failed state.** A reset would have erased the evidence.
 2. **Built a PowerShell collector** to capture everything in one pass from the OOBE command prompt: Autopilot and MDM event logs, the offline domain join log, `dsregcmd` join state, TPM state, endpoint reachability, and DNS and domain controller discovery.
 3. **Ruled out causes one at a time:** the network, the Intune connector for Active Directory, directory sync, and the ESP configuration. An early theory, a leftover device identity from an earlier provisioning attempt, turned out not to be the cause.
 4. **Escalated to Microsoft support** with the complete evidence package.
@@ -25,7 +25,7 @@ Source: [November 10, 2026 - Hotpatch KB5132043](https://support.microsoft.com/h
 
 ## Fix
 
-Microsoft support provided the workaround, which is the registry change documented in the KB article's Known issues section. It was applied, and the device then finished enrollment. This was confirmed on one device. Follow Microsoft's article for the current workaround and its status rather than copying values from here.
+Microsoft support provided the workaround, which is the registry change documented in the KB article's Known issues section. It was applied to all three laptops. Each one then finished enrollment, and all three were handed to staff. Follow Microsoft's article for the current workaround and its status rather than copying values from here.
 
 ## What changed afterward
 
