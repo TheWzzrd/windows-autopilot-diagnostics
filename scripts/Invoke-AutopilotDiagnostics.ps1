@@ -51,6 +51,9 @@
     .PARAMETER Compress
     Zip the output folder when the run finishes.
 
+    .PARAMETER PassThru
+    Also return the full result object, for use in other scripts.
+
     .EXAMPLE
     powershell.exe -ExecutionPolicy Bypass -File D:\scripts\Invoke-AutopilotDiagnostics.ps1 -OutputPath D:\ -Domain corp.example.com -Compress
 
@@ -77,7 +80,8 @@ param(
     [string]$RedactionMapPath,
     [switch]$IncludeRawEventLogs,
     [switch]$IncludeMdmDiagnosticsCab,
-    [switch]$Compress
+    [switch]$Compress,
+    [switch]$PassThru
 )
 
 $modulePath = Join-Path -Path $PSScriptRoot -ChildPath 'AutopilotDiagnostics.psm1'
@@ -85,4 +89,23 @@ Import-Module -Name $modulePath -Force -ErrorAction Stop
 
 # Only parameters the caller actually passed are forwarded, so the module's
 # defaults and validation apply to everything else.
-Invoke-AutopilotDiagnostics @PSBoundParameters
+$forward = @{}
+foreach ($key in $PSBoundParameters.Keys) {
+    if ($key -ne 'PassThru') { $forward[$key] = $PSBoundParameters[$key] }
+}
+$result = Invoke-AutopilotDiagnostics @forward
+
+# Readable console summary: one line per step.
+$result.Steps |
+    Select-Object -Property Name, Status, @{ Name = 'Notes'; Expression = {
+            if ($_.Error) { 'Error: ' + $_.Error } elseif ($_.Warnings) { @($_.Warnings) -join '; ' } else { $_.Note }
+        }
+    } |
+    Format-Table -AutoSize -Wrap |
+    Out-Host
+('{0} succeeded, {1} partial, {2} failed, {3} skipped' -f $result.Succeeded, $result.Partial, $result.Failed, $result.Skipped) | Out-Host
+('Results: {0}' -f $result.OutputFolder) | Out-Host
+if ($result.Archive) { ('Zip:     {0}' -f $result.Archive) | Out-Host }
+
+# -PassThru returns the full result object for scripting.
+if ($PassThru) { $result }
