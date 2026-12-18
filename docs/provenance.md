@@ -1,34 +1,29 @@
-# How this was built
+# How I built the Autopilot collector
 
-## The original script
+I needed a way to capture evidence from a stalled enrollment before resetting the device.
 
-I built the original collector during the incident, with help from an AI assistant at work. It was written on the job, so it stays with my employer, and none of its code is in this repository.
-
-It collected:
+## Evidence collected during the incident
 
 | Evidence | Notes |
 |---|---|
 | Autopilot, MDM and device registration event logs | |
 | The client's domain join log (`NetSetup.LOG`) | Client-side only. The Intune connector's server-side logs were checked separately and are not collected. |
 | Join state (`dsregcmd /status`) | |
-| TPM state | Confirmed from the original script's contents |
+| TPM state |  |
 | Endpoint reachability | |
 | DNS and domain controller discovery | |
 
 It ran at OOBE from a USB drive in Windows PowerShell 5.1. The first version of that script failed to parse on 5.1, so nothing was collected until it was fixed.
 
-## This repository's code
+That script was written on the job and stays with my employer. None of its code is in this repository.
 
-The code in this repository was **written by Claude, an AI assistant, as a clean-room rebuild**, working only from my description of the incident collector's scope. No code was copied from the original.
+## Development and testing
 
-My part:
-- defining the scope and requirements
-- testing it on a Windows device
-- reviewing it, with an independent review by a second AI assistant
-- deciding what was published
+I used the incident to define what the collector needed to capture. I tested the collector on a Windows device, reviewed the code, and decided what to publish.
+
+I worked with Claude to implement the collector from those requirements and used ChatGPT for a second code review.
 
 Each collection step is tagged in the code and in every run's `manifest.json` and `summary.md`:
-
 - **Original:** evidence that the incident collector also gathered
 - **Enhancement:** added for this version
 
