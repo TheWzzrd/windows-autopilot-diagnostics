@@ -1,0 +1,51 @@
+{
+  "Tool": "windows-autopilot-diagnostics",
+  "Version": "0.1.0",
+  "StartedUtc": "2026-12-03T15:20:04.1180000Z",
+  "FinishedUtc": "2026-12-03T15:20:12.1890000Z",
+  "PowerShellVersion": "5.1.26100.9911",
+  "PowerShellEdition": "Desktop",
+  "Elevated": true,
+  "Redacted": false,
+  "Options": {
+    "DomainProvided": true,
+    "EndpointCount": 6,
+    "MaxEvents": 500,
+    "TimeoutMs": 3000,
+    "Skip": [],
+    "IncludeRawEventLogs": false,
+    "IncludeMdmDiagnosticsCab": false,
+    "Compress": true
+  },
+  "Steps": [
+    { "Name": "EventLogs", "Origin": "Original", "Status": "Succeeded", "DurationMs": 2841,
+      "Files": [
+        "events\\Microsoft-Windows-ModernDeployment-Diagnostics-Provider_Autopilot.csv",
+        "events\\Microsoft-Windows-ModernDeployment-Diagnostics-Provider_ManagementService.csv",
+        "events\\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider_Admin.csv",
+        "events\\Microsoft-Windows-User_Device_Registration_Admin.csv",
+        "events\\Microsoft-Windows-AAD_Operational.csv",
+        "events\\Microsoft-Windows-Provisioning-Diagnostics-Provider_Admin.csv"
+      ],
+      "Warnings": [], "Note": "Microsoft-Windows-Provisioning-Diagnostics-Provider/Admin: no events", "Error": null },
+    { "Name": "DomainJoinLogs", "Origin": "Original", "Status": "Succeeded", "DurationMs": 37,
+      "Files": [ "join\\NetSetup.log" ], "Warnings": [], "Note": null, "Error": null },
+    { "Name": "JoinState", "Origin": "Original", "Status": "Succeeded", "DurationMs": 912,
+      "Files": [ "join\\dsregcmd-status.txt", "join\\computer-system.json" ], "Warnings": [],
+      "Note": "AzureAdJoined=NO; EnterpriseJoined=NO; DomainJoined=YES", "Error": null },
+    { "Name": "Tpm", "Origin": "Original", "Status": "Succeeded", "DurationMs": 604,
+      "Files": [ "system\\tpm.json" ], "Warnings": [], "Note": "TpmPresent=True; TpmReady=True", "Error": null },
+    { "Name": "EndpointReachability", "Origin": "Original", "Status": "Succeeded", "DurationMs": 1388,
+      "Files": [ "network\\endpoint-reachability.csv" ], "Warnings": [],
+      "Note": "6 of 6 endpoints reachable on TCP 443", "Error": null },
+    { "Name": "DomainControllerDiscovery", "Origin": "Original", "Status": "Succeeded", "DurationMs": 466,
+      "Files": [ "network\\dc-discovery.txt" ], "Warnings": [], "Note": null, "Error": null },
+    { "Name": "UpdateState", "Origin": "Enhancement", "Status": "Succeeded", "DurationMs": 1730,
+      "Files": [ "system\\update-state.json", "system\\installed-updates.csv" ], "Warnings": [],
+      "Note": "OS build 26100.9911; HotPatchTableSize not set", "Error": null },
+    { "Name": "ImeState", "Origin": "Enhancement", "Status": "Succeeded", "DurationMs": 58,
+      "Files": [ "ime\\ime-state.json" ], "Warnings": [], "Note": "IME service not installed", "Error": null },
+    { "Name": "MdmDiagnosticsCab", "Origin": "Enhancement", "Status": "Skipped", "DurationMs": 0,
+      "Files": [], "Warnings": [], "Note": "Opt-in: use -IncludeMdmDiagnosticsCab", "Error": null }
+  ]
+}

@@ -1,0 +1,26 @@
+== DNS servers in use (IPv4) ==
+InterfaceAlias ServerAddresses
+-------------- ---------------
+Ethernet       192.0.2.20, 192.0.2.21
+
+== SRV lookup: _ldap._tcp.dc._msdcs.corp.example.com ==
+NameTarget             Port Priority Weight
+----------             ---- -------- ------
+dc01.corp.example.com   389        0    100
+dc02.corp.example.com   389        0    100
+
+== SRV lookup: _kerberos._tcp.corp.example.com ==
+NameTarget             Port Priority Weight
+----------             ---- -------- ------
+dc01.corp.example.com    88        0    100
+dc02.corp.example.com    88        0    100
+
+== nltest /dsgetdc:corp.example.com ==
+           DC: \\dc01.corp.example.com
+      Address: \\192.0.2.20
+     Dom Name: corp.example.com
+ Forest Name: corp.example.com
+ Dc Site Name: Example-Site
+Our Site Name: Example-Site
+The command completed successfully
+Exit code: 0

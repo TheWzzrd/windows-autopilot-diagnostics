@@ -1,0 +1,10 @@
+{
+    "TpmPresent":  true,
+    "TpmReady":  true,
+    "TpmEnabled":  true,
+    "TpmActivated":  true,
+    "TpmOwned":  true,
+    "RestartPending":  false,
+    "ManufacturerIdTxt":  "EXMP",
+    "ManufacturerVersion":  "7.2.1"
+}

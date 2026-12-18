@@ -1,0 +1,7 @@
+"HostName","Port","DnsResolved","Addresses","TcpConnected","LatencyMs","Error"
+"login.microsoftonline.com","443","True","203.0.113.10;203.0.113.11","True","38",""
+"device.login.microsoftonline.com","443","True","203.0.113.12","True","41",""
+"enterpriseregistration.windows.net","443","True","203.0.113.20","True","35",""
+"enrollment.manage.microsoft.com","443","True","203.0.113.30","True","52",""
+"ztd.dds.microsoft.com","443","True","198.51.100.40","True","47",""
+"cs.dds.microsoft.com","443","True","198.51.100.41","True","44",""

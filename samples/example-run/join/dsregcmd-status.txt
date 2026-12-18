@@ -1,0 +1,30 @@
+
++----------------------------------------------------------------------+
+| Device State                                                         |
++----------------------------------------------------------------------+
+
+             AzureAdJoined : NO
+          EnterpriseJoined : NO
+              DomainJoined : YES
+                DomainName : CORP
+               Device Name : DESKTOP-EXAMPLE01.corp.example.com
+
++----------------------------------------------------------------------+
+| User State                                                           |
++----------------------------------------------------------------------+
+
+                    NgcSet : NO
+           WorkplaceJoined : NO
+             WamDefaultSet : NO
+
++----------------------------------------------------------------------+
+| Diagnostic Data                                                      |
++----------------------------------------------------------------------+
+
+      Client Time : 2026-12-03 15:20:05.000 UTC
+     AD Connectivity Test : PASS
+     DRS Discovery Test : PASS
+     DRS Connectivity Test : PASS
+     Token acquisition Test : SKIPPED
+
+(synthetic sample: section layout is abbreviated)

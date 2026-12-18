@@ -1,0 +1,3 @@
+"TimeCreated","Id","Level","Provider","Message"
+"2026-12-03T15:03:10.5530000Z","200","Information","Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider","(illustrative) MDM enrollment succeeded."
+"2026-12-03T15:16:02.9080000Z","201","Error","Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider","(illustrative) App install for the management extension did not complete. Result: failure (synthetic code 0x00000000)."

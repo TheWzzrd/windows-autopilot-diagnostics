@@ -1,0 +1,4 @@
+"TimeCreated","Id","Level","Provider","Message"
+"2026-12-03T15:01:58.2210000Z","100","Information","Microsoft-Windows-ModernDeployment-Diagnostics-Provider","(illustrative) Autopilot profile retrieved for this device."
+"2026-12-03T15:02:30.6640000Z","101","Information","Microsoft-Windows-ModernDeployment-Diagnostics-Provider","(illustrative) Hybrid join flow selected. Waiting for offline domain join blob."
+"2026-12-03T15:05:44.0170000Z","102","Information","Microsoft-Windows-ModernDeployment-Diagnostics-Provider","(illustrative) Offline domain join blob applied."

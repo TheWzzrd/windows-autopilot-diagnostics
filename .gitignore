@@ -1,0 +1,10 @@
+# Real collection output never belongs in this repository.
+/AutopilotDiagnostics-*/
+*.zip
+*.cab
+*.evtx
+redaction-map*.csv
+
+# Test output
+testResults.xml
+coverage.xml
