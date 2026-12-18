@@ -4,7 +4,7 @@ Identifying details are removed. The organization, people, devices, support case
 
 ## What we observed
 
-Three new Windows laptops were being provisioned with Windows Autopilot in hybrid mode, where each device joins on-premises Active Directory and registers with Microsoft Entra ID. On each one, the Enrollment Status Page (ESP) stalled at **"Preparing your device for mobile management"** until it timed out.
+New Windows laptops were being provisioned with Windows Autopilot in hybrid mode, where each device joins on-premises Active Directory and registers with Microsoft Entra ID. On each one, the Enrollment Status Page (ESP) stalled at **"Preparing your device for mobile management"** until it timed out.
 
 Our checks of the network, the domain join and MDM enrollment found no obvious problem.
 
@@ -25,7 +25,7 @@ Keep the two sources separate:
 
 ## Fix
 
-Support provided the registry workaround from the KB article's Known issues section. After it was applied, all three laptops completed setup. Follow Microsoft's article for the current workaround and its status rather than copying values from here.
+Support provided the registry workaround from the KB article's Known issues section. After it was applied, the affected laptops completed setup. Follow Microsoft's article for the current workaround and its status rather than copying values from here.
 
 ## What changed afterward
 

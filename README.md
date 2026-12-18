@@ -16,7 +16,7 @@ Checks of the network, the domain join and MDM enrollment show no obvious proble
 
 ## Why it happened
 
-In my case, three laptops stalled this way. Microsoft Support linked the stall to a **known issue in the November 2026 Windows Hotpatch update ([KB5132043](https://support.microsoft.com/help/5132043))**. In this deployment, Support linked it to the **Intune Management Extension (IME)** failing to install.
+In my case, new laptops stalled this way. Microsoft Support linked the stall to a **known issue in the November 2026 Windows Hotpatch update ([KB5132043](https://support.microsoft.com/help/5132043))**. In this deployment, Support linked it to the **Intune Management Extension (IME)** failing to install.
 
 The public KB article describes problems with apps that load the 32-bit Windows Installer DLL, and a registry workaround. It doesn't mention Autopilot, so the connection came from Support, not from the article.
 
@@ -38,7 +38,7 @@ The full walkthrough is in [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## The fix
 
-Microsoft Support provided the registry workaround from the KB article's Known issues section. After it was applied, all three laptops completed setup. Follow Microsoft's article for the current workaround rather than copying values from here.
+Microsoft Support provided the registry workaround from the KB article's Known issues section. After it was applied, the affected laptops completed setup. Follow Microsoft's article for the current workaround rather than copying values from here.
 
 The script ([`scripts/Invoke-AutopilotDiagnostics.ps1`](scripts/Invoke-AutopilotDiagnostics.ps1)) is how I gathered the evidence for that escalation:
 
